@@ -1,0 +1,80 @@
+[
+  {
+    "thumb":   "projects/11-P_anthropos/thumb.png",
+    "preview": "projects/11-P_anthropos/preview.webm",
+    "aspect":  1.778,
+    "name":    "editora anthropos",
+    "tags":    ["study", "personal project", "motion design", "branding"]
+  },
+  {
+    "thumb":   "projects/10-P_dunder-mifflin/thumb.webm",
+    "preview": "projects/10-P_dunder-mifflin/preview.webm",
+    "aspect":  1.778,
+    "name":    "dunder mifflin",
+    "tags":    ["study", "personal project", "typography", "motion design", "rebrand"]
+  },
+  {
+    "thumb":   "projects/09-coletivo-terra-livre/thumb.png",
+    "preview": "projects/09-coletivo-terra-livre/preview.webm",
+    "aspect":  1.778,
+    "name":    "coletivo terra livre",
+    "tags":    ["personal project", "study", "brand", "ativism"]
+  },
+  {
+    "thumb":   "projects/08-abisolo/thumb.png",
+    "preview": "projects/08-abisolo/preview.webm",
+    "aspect":  1.778,
+    "name":    "abisolo",
+    "tags":    ["composition", "motion design", "design", "art direction"]
+  },
+  {
+    "thumb":   "projects/07-bar-1º-de-abril/thumb.png",
+    "preview": "projects/07-bar-1º-de-abril/preview.webm",
+    "aspect":  1,
+    "name":    "bar 1º de abril",
+    "tags":    ["branding", "logo", "art direction", "bar"]
+  },
+  {
+    "thumb":   "projects/06-windtour/thumb.png",
+    "preview": "projects/06-windtour/preview.webm",
+    "aspect":  1,
+    "name":    "windtour",
+    "tags":    ["branding", "logo", "art direction", "travel"]
+  },
+  {
+    "thumb":   "projects/05-melhor-acordo/thumb.png",
+    "preview": "projects/05-melhor-acordo/preview.webm",
+    "aspect":  1.778,
+    "name":    "melhor acordo",
+    "tags":    ["composition", "motion design", "design", "art direction", "law", "contracts"]
+  },
+  {
+    "thumb":   "projects/04-meie-andrade-adv/thumb.png",
+    "preview": "projects/04-meie-andrade-adv/preview.webm",
+    "aspect":  1,
+    "name":    "meie andrade adv",
+    "tags":    ["branding", "logo", "art direction", "law"]
+  },
+  {
+    "thumb":   "projects/03-cocoa-sil/thumb.png",
+    "preview": "projects/03-cocoa-sil/preview.webm",
+    "aspect":  1,
+    "name":    "cocoa sil",
+    "tags":    ["branding", "logo", "art direction", "chocolate"]
+  },
+  {
+    "thumb":   "projects/02-apotica-reel/thumb.png",
+    "preview": "projects/02-apotica-reel/preview.webm",
+    "aspect":  1,
+    "name":    "apotica reel",
+    "tags":    ["composition", "motion design", "reel"]
+  },
+  {
+    "thumb":   "projects/01-the-next-move-revolta/thumb.png",
+    "preview": "projects/01-the-next-move-revolta/preview.webm",
+    "aspect":  1.778,
+    "name":    "the next move — revolta",
+    "tags":    ["composition", "motion design", "design", "brand", "concept"],
+    "url":     "projects/01-the-next-move-revolta/"
+  }
+]

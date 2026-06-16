@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ederws — Portfolio</title>
+<link rel="stylesheet" href="https://fonts.cdnfonts.com/css/redaction">
+<script>
+  // Se voltando de uma página de projeto, cobre a tela imediatamente com pixels azuis
+  // antes de qualquer render da home, para o OUT revelar o conteúdo já posicionado.
+  if (sessionStorage.getItem('pixelReturn')) {
+    (function() {
+      var canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:all;';
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.documentElement.appendChild(canvas);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1E1EFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      window.__returnCanvas = canvas;
+    })();
+  }
+</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #0a0a0a;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  /* ── Grid canvas ── */
+  #grid {
+    position: fixed;
+    inset: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #grid.grabbing { cursor: grabbing; }
+
+  /* ── Tile wrapper — no overflow clip so title/tags can appear outside ── */
+  .tile {
+    position: absolute;
+    will-change: transform;
+  }
+
+  /* Inner image frame — clips images with rounded corners */
+  .tile-img {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #111;
+  }
+  .tile-img img, .tile-img video {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  .tile-img .thumb   { z-index: 2; transition: opacity 0.35s ease; }
+  .tile-img .preview { z-index: 1; }
+
+  /* hover: swap thumb → video */
+  #grid:not(.grabbing) .tile:hover .thumb { opacity: 0; }
+
+  /* ── Title above the thumb — 12px gap ── */
+  .tile-info-top {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: calc(100% + 12px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    text-align: center;
+  }
+  #grid:not(.grabbing) .tile:hover .tile-info-top { opacity: 1; }
+
+  .tile-title {
+    font-family: 'Redaction', Georgia, serif;
+    font-weight: 400;
+    font-size: 20px;
+    color: #fff;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* ── Tags below the thumb — 12px gap ── */
+  .tile-info-bottom {
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(100% + 12px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #grid:not(.grabbing) .tile:hover .tile-info-bottom { opacity: 1; }
+
+  .tile-tag {
+    font-family: 'Redaction 100', 'Redaction', Georgia, serif;
+    font-weight: 400;
+    font-size: 12px;
+    color: #fff;
+    letter-spacing: 0.6px;
+    border: 0.511px solid #fff;
+    border-radius: 5.617px;
+    padding: 4.085px 8.17px;
+    white-space: nowrap;
+    line-height: normal;
+  }
+
+  /* ── Navbar ── */
+  #navbar {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #nav-pill {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: #1E1EFF;
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255,255,255,0.18);
+    white-space: nowrap;
+  }
+
+  #nav-name {
+    color: rgba(255,255,255,0.92);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  #burger {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    padding: 2px;
+    background: none;
+    border: none;
+    outline: none;
+  }
+  #burger span {
+    display: block;
+    width: 18px;
+    height: 1.5px;
+    background: rgba(255,255,255,0.85);
+    border-radius: 2px;
+    transition: all 0.25s ease;
+    transform-origin: center;
+  }
+  #burger.open span:nth-child(1) { transform: translateY(5.5px) rotate(45deg); }
+  #burger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+  #burger.open span:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
+
+  #nav-dropdown {
+    margin-top: 10px;
+    border-radius: 16px;
+    background: rgba(0,0,0,0.52);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255,255,255,0.12);
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s ease;
+    width: 180px;
+  }
+  #nav-dropdown.open { grid-template-rows: 1fr; }
+  #nav-dropdown-inner { overflow: hidden; }
+
+  #nav-dropdown a {
+    display: block;
+    padding: 13px 22px;
+    color: rgba(255,255,255,0.82);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    transition: background 0.15s, color 0.15s;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  #nav-dropdown a:last-child { border-bottom: none; }
+  #nav-dropdown a:hover {
+    background: rgba(255,255,255,0.07);
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+
+<div id="grid"></div>
+
+<nav id="navbar">
+  <div id="nav-pill">
+    <span id="nav-name">ederws</span>
+    <button id="burger" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div id="nav-dropdown">
+    <div id="nav-dropdown-inner">
+      <a href="#">About</a>
+      <a href="#">Services</a>
+      <a href="#">Journal</a>
+      <a href="#">Portfolio</a>
+      <a href="#">Contact</a>
+    </div>
+  </div>
+</nav>
+
+<script>
+(function () {
+  // ── Config ────────────────────────────────────────────────
+  const GAP        = 110;   // px gap between tiles
+  const TILE_W_MAX = 480;   // max tile width  (16:9 tiles hit this)
+  const TILE_SQ    = 325;   // 1:1 tile size   (reference height for all tiles)
+  const STAGGER    = 0.5;   // odd columns Y offset as fraction of colStep
+  const FRICTION   = 0.94;
+  const MAX_SPEED  = 60;
+  const VEL_WINDOW = 80;
+  const BUFFER_PX  = 320;
+
+  // Projects loaded from projects.json. aspect = width ÷ height.
+  let PROJECTS = [];
+  let N = 0;
+
+  // ── Sizes ─────────────────────────────────────────────────
+  // Tile width  = min(TILE_SQ × aspect, TILE_W_MAX)  → capped at max width
+  // Tile height = tileW ÷ aspect                      → true aspect ratio, no crop
+  //
+  // Results at desktop:
+  //   1:1  → 375 × 375 px
+  //   16:9 → 480 × 270 px
+  //
+  // Column slot width = TILE_W_MAX (tiles are centred within it).
+  // Heights vary per tile → column-flow layout with cumulative Y per column.
+
+  let scale  = 1;    // responsive scale factor
+  let colStep;       // px between column origins
+  let staggerPx;
+
+  function projW(proj) {
+    return Math.min(Math.round(TILE_SQ * scale * (proj.aspect || 1)), Math.round(TILE_W_MAX * scale));
+  }
+  function projH(proj) {
+    return Math.round(projW(proj) / (proj.aspect || 1));
+  }
+
+  function computeSizes() {
+    const vw = window.innerWidth;
+    scale   = vw < 600 ? 0.55 : vw < 900 ? 0.75 : 1;
+    colStep = Math.round(TILE_W_MAX * scale) + GAP;
+    staggerPx = colStep * STAGGER;
+    buildColData();
+  }
+
+  // ── Column-flow layout ────────────────────────────────────
+  // Since tile heights vary, each column accumulates Y independently.
+  // The sequence in column c repeats every N tiles (Latin-square period).
+  // colCumY[cmod][i] = Y where the i-th tile of that column starts (within one period).
+
+  let colCumY = [];
+  let periodH = 0;
+
+  function buildColData() {
+    periodH = 0;
+    for (let j = 0; j < N; j++) periodH += projH(PROJECTS[j]) + GAP;
+
+    colCumY = [];
+    for (let cmod = 0; cmod < N; cmod++) {
+      const cum = [0];
+      for (let i = 0; i < N; i++) {
+        const pi = ((cmod + 3 * i) % N + N) % N;
+        cum.push(cum[i] + projH(PROJECTS[pi]) + GAP);
+      }
+      colCumY.push(cum);
+    }
+  }
+
+  function projectAt(c, seq) {
+    return PROJECTS[((c + 3 * seq) % N + N) % N];
+  }
+
+  function tileLocalY(c, seq) {
+    const cmod = ((c % N) + N) % N;
+    const cum  = colCumY[cmod];
+    const period = Math.floor(seq / N);
+    const rem    = seq - period * N;
+    return period * periodH + cum[rem];
+  }
+
+  function seqAtOrAfterY(c, targetY) {
+    if (periodH <= 0) return 0;
+    const cmod = ((c % N) + N) % N;
+    const cum  = colCumY[cmod];
+    const period = Math.floor(targetY / periodH);
+    const remY   = targetY - period * periodH;
+    let lo = 0, hi = N + 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] < remY) lo = mid + 1; else hi = mid;
+    }
+    return lo >= N ? (period + 1) * N : period * N + lo;
+  }
+
+  // ── State ─────────────────────────────────────────────────
+  const grid = document.getElementById('grid');
+  let panX = 0, panY = 0;
+  let velX = 0, velY = 0;
+  let isDragging = false;
+  let lastX, lastY;
+  let dragMoved = false;
+  let dragStartX, dragStartY;
+  let pointerSamples = [];
+  let rafId = null;
+
+  // ── Pixel transition ─────────────────────────────────────
+  const PIXEL_SIZE  = 80;
+  const PIXEL_COLOR = '#1E1EFF';
+
+  function shuffleArr(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildPixels(w, h) {
+    const list = [];
+    for (let r = 0; r * PIXEL_SIZE < h; r++)
+      for (let c = 0; c * PIXEL_SIZE < w; c++)
+        list.push([c * PIXEL_SIZE, r * PIXEL_SIZE]);
+    return shuffleArr(list);
+  }
+
+  function pixelIn(duration, onDone) {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:all;';
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = PIXEL_COLOR;
+    const pixels = buildPixels(canvas.width, canvas.height);
+    const total  = pixels.length;
+    const perFrame = Math.max(1, Math.ceil(total / (duration / 1000 * 60)));
+    let i = 0;
+    function step() {
+      for (let j = 0; j < perFrame && i < total; j++, i++)
+        ctx.fillRect(pixels[i][0], pixels[i][1], PIXEL_SIZE, PIXEL_SIZE);
+      if (i < total) requestAnimationFrame(step);
+      else setTimeout(onDone, 80);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function pixelOut(duration, onDone) {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:all;';
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = PIXEL_COLOR;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const pixels = buildPixels(canvas.width, canvas.height);
+    const total  = pixels.length;
+    const perFrame = Math.max(1, Math.ceil(total / (duration / 1000 * 60)));
+    let i = 0;
+    function step() {
+      for (let j = 0; j < perFrame && i < total; j++, i++)
+        ctx.clearRect(pixels[i][0], pixels[i][1], PIXEL_SIZE, PIXEL_SIZE);
+      if (i < total) requestAnimationFrame(step);
+      else { canvas.remove(); onDone && onDone(); }
+    }
+    requestAnimationFrame(step);
+  }
+
+  const pool = new Map();
+
+  // ── Tile management ───────────────────────────────────────
+  function tileKey(c, seq) { return c + ',' + seq; }
+
+  function createTile(c, seq) {
+    const proj = projectAt(c, seq);
+    const w = projW(proj), h = projH(proj);
+
+    const el = document.createElement('div');
+    el.className = 'tile';
+    el.style.width  = w + 'px';
+    el.style.height = h + 'px';
+
+    // Inner image frame (clips with border-radius)
+    const imgFrame = document.createElement('div');
+    imgFrame.className = 'tile-img';
+
+    const vid = document.createElement('video');
+    vid.className = 'preview';
+    vid.loop = true; vid.muted = true; vid.playsInline = true;
+    vid.dataset.src = proj.preview;
+
+    const thumbIsVideo = /\.(webm|mp4)$/i.test(proj.thumb);
+    const thumb = document.createElement(thumbIsVideo ? 'video' : 'img');
+    thumb.className = 'thumb';
+    if (thumbIsVideo) {
+      thumb.src = proj.thumb;
+      thumb.loop = true; thumb.muted = true; thumb.playsInline = true; thumb.autoplay = true;
+    } else {
+      thumb.src = proj.thumb;
+      thumb.alt = ''; thumb.draggable = false;
+    }
+
+    el.addEventListener('mouseenter', () => {
+      if (!vid.src && vid.dataset.src) { vid.src = vid.dataset.src; vid.play(); }
+      else if (vid.src) vid.play();
+    });
+    el.addEventListener('mouseleave', () => { vid.pause(); });
+
+    imgFrame.appendChild(vid);
+    imgFrame.appendChild(thumb);
+    el.appendChild(imgFrame);
+
+    // Title above (12px gap)
+    if (proj.name) {
+      const top = document.createElement('div');
+      top.className = 'tile-info-top';
+      const title = document.createElement('span');
+      title.className = 'tile-title';
+      title.textContent = proj.name;
+      top.appendChild(title);
+      el.appendChild(top);
+    }
+
+    // Tags below (12px gap)
+    if (proj.tags && proj.tags.length) {
+      const bottom = document.createElement('div');
+      bottom.className = 'tile-info-bottom';
+      proj.tags.forEach(tag => {
+        const t = document.createElement('span');
+        t.className = 'tile-tag';
+        t.textContent = tag;
+        bottom.appendChild(t);
+      });
+      el.appendChild(bottom);
+    }
+
+    if (proj.url) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        if (dragMoved) return;
+        sessionStorage.setItem('panState', JSON.stringify({ x: panX, y: panY }));
+        pixelIn(2000, () => { window.location.href = proj.url; });
+      });
+    }
+
+    grid.appendChild(el);
+    return el;
+  }
+
+  function positionTile(el, c, seq) {
+    const proj = projectAt(c, seq);
+    const w = projW(proj), h = projH(proj);
+    const slotW = Math.round(TILE_W_MAX * scale);
+    const xOffset = Math.round((slotW - w) / 2);
+    const colStagger = (c % 2 !== 0) ? staggerPx : 0;
+    const x = panX + c * colStep + xOffset;
+    const y = panY + colStagger + tileLocalY(c, seq);
+    el.style.transform = `translate3d(${x}px,${y}px,0)`;
+    el.style.width  = w + 'px';
+    el.style.height = h + 'px';
+  }
+
+  function visibleSeqs(c) {
+    const vh = window.innerHeight;
+    const colStagger = (c % 2 !== 0) ? staggerPx : 0;
+    const localTop    = -panY - colStagger - BUFFER_PX;
+    const localBottom = -panY + vh - colStagger + BUFFER_PX;
+    const s1 = seqAtOrAfterY(c, localTop - Math.round(TILE_SQ * scale)) - 1;
+    const s2 = seqAtOrAfterY(c, localBottom);
+    return { s1, s2 };
+  }
+
+  function syncTiles() {
+    const vw = window.innerWidth;
+    const c1 = Math.floor(-panX / colStep) - 1;
+    const c2 = Math.ceil((-panX + vw) / colStep) + 1;
+
+    for (const [key, el] of pool) {
+      const comma = key.indexOf(',');
+      const c = +key.slice(0, comma), seq = +key.slice(comma + 1);
+      if (c < c1 || c > c2) { el.remove(); pool.delete(key); continue; }
+      const { s1, s2 } = visibleSeqs(c);
+      if (seq < s1 || seq > s2) { el.remove(); pool.delete(key); }
+    }
+
+    for (let c = c1; c <= c2; c++) {
+      const { s1, s2 } = visibleSeqs(c);
+      for (let seq = s1; seq <= s2; seq++) {
+        const key = tileKey(c, seq);
+        let el = pool.get(key);
+        if (!el) { el = createTile(c, seq); pool.set(key, el); }
+        positionTile(el, c, seq);
+      }
+    }
+  }
+
+  // ── Animation loop ────────────────────────────────────────
+  // RAF only runs while there is momentum to decay — pauses when idle.
+  let lastFrameTime = null;
+
+  function animate(ts) {
+    const dt = lastFrameTime ? Math.min((ts - lastFrameTime) / (1000 / 60), 4) : 1;
+    lastFrameTime = ts;
+
+    const f = Math.pow(FRICTION, dt);
+    velX *= f; velY *= f;
+    panX += velX * dt; panY += velY * dt;
+    syncTiles();
+
+    if (Math.abs(velX) > 0.1 || Math.abs(velY) > 0.1) {
+      rafId = requestAnimationFrame(animate);
+    } else {
+      velX = 0; velY = 0;
+      rafId = null;
+      lastFrameTime = null;
+    }
+  }
+
+  function startAnim() {
+    if (!rafId) rafId = requestAnimationFrame(animate);
+  }
+
+  // ── Pointer events ────────────────────────────────────────
+  function getXY(e) {
+    if (e.touches) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+
+  function onPointerDown(e) {
+    if (e.target.closest('#navbar')) return;
+    isDragging = true;
+    dragMoved = false;
+    const { x, y } = getXY(e);
+    lastX = x; lastY = y;
+    dragStartX = x; dragStartY = y;
+    velX = 0; velY = 0;
+    pointerSamples = [{ t: performance.now(), x, y }];
+    grid.classList.add('grabbing');
+    e.preventDefault();
+  }
+
+  function onPointerMove(e) {
+    if (!isDragging) return;
+    const { x, y } = getXY(e);
+    panX += x - lastX; panY += y - lastY;
+    lastX = x; lastY = y;
+    if (Math.abs(x - dragStartX) > 5 || Math.abs(y - dragStartY) > 5) dragMoved = true;
+    const now = performance.now();
+    pointerSamples.push({ t: now, x, y });
+    const cutoff = now - VEL_WINDOW;
+    while (pointerSamples.length > 1 && pointerSamples[0].t < cutoff) pointerSamples.shift();
+    syncTiles();
+    e.preventDefault();
+  }
+
+  function onPointerUp() {
+    if (!isDragging) return;
+    isDragging = false;
+    grid.classList.remove('grabbing');
+    if (pointerSamples.length >= 2) {
+      const first = pointerSamples[0], last = pointerSamples[pointerSamples.length - 1];
+      const dt = (last.t - first.t) / (1000 / 60);
+      if (dt > 0) {
+        velX = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last.x - first.x) / dt));
+        velY = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (last.y - first.y) / dt));
+      }
+    }
+    startAnim(); // kick off inertia decay
+  }
+
+  grid.addEventListener('mousedown',   onPointerDown, { passive: false });
+  window.addEventListener('mousemove', onPointerMove, { passive: false });
+  window.addEventListener('mouseup',   onPointerUp);
+  grid.addEventListener('touchstart',  onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend',  onPointerUp);
+
+  // ── Resize ────────────────────────────────────────────────
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      computeSizes();
+      for (const [, el] of pool) el.remove();
+      pool.clear();
+      syncTiles();
+    }, 120);
+  });
+
+  // ── Navbar ────────────────────────────────────────────────
+  const burger   = document.getElementById('burger');
+  const dropdown = document.getElementById('nav-dropdown');
+
+  function openMenu()  { burger.classList.add('open'); dropdown.classList.add('open'); }
+  function closeMenu() { burger.classList.remove('open'); dropdown.classList.remove('open'); }
+  function toggleMenu() { burger.classList.contains('open') ? closeMenu() : openMenu(); }
+
+  burger.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('click',   (e) => { if (!e.target.closest('#navbar')) closeMenu(); });
+  dropdown.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
+
+  // ── Boot ──────────────────────────────────────────────────
+  // Load projects.json, then start the grid
+  fetch('projects.json')
+    .then(r => r.json())
+    .then(data => {
+      PROJECTS = data;
+      N = PROJECTS.length;
+      computeSizes();
+
+      // Restaura posição do pan se voltando de um projeto
+      const savedPan = sessionStorage.getItem('panState');
+      if (savedPan) {
+        const p = JSON.parse(savedPan);
+        panX = p.x; panY = p.y;
+        sessionStorage.removeItem('panState');
+      } else {
+        panX = Math.round((window.innerWidth  % colStep) / 2);
+        panY = Math.round((window.innerHeight % (Math.round(TILE_SQ * scale) + GAP)) / 2);
+      }
+
+      syncTiles();
+
+      // Se voltando de projeto, faz o OUT nos pixels já na tela
+      if (sessionStorage.getItem('pixelReturn')) {
+        sessionStorage.removeItem('pixelReturn');
+        const canvas = window.__returnCanvas;
+        if (canvas) {
+          // Move o canvas para o body (que agora existe)
+          document.body.appendChild(canvas);
+          // Joga o OUT revelando a home já posicionada
+          const pixels = buildPixels(canvas.width, canvas.height);
+          const total  = pixels.length;
+          const perFrame = Math.max(1, Math.ceil(total / (2000 / 1000 * 60)));
+          const ctx = canvas.getContext('2d');
+          let i = 0;
+          function stepOut() {
+            for (let j = 0; j < perFrame && i < total; j++, i++)
+              ctx.clearRect(pixels[i][0], pixels[i][1], PIXEL_SIZE, PIXEL_SIZE);
+            if (i < total) requestAnimationFrame(stepOut);
+            else canvas.remove();
+          }
+          requestAnimationFrame(stepOut);
+        }
+      }
+    })
+    .catch(err => console.error('Could not load projects.json:', err));
+
+})();
+</script>
+</body>
+</html>

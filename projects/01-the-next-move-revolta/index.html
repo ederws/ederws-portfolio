@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>the next move — revolta · ederws</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #0a0a0a; color: #fff; overflow: hidden; }
+
+    #back {
+      position: fixed;
+      top: 32px;
+      left: 32px;
+      z-index: 100;
+      background: #1E1EFF;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 10px 22px;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #back:hover { opacity: 0.85 !important; }
+  </style>
+</head>
+<body>
+
+  <button id="back">← ederws</button>
+
+  <script>
+    const PIXEL_SIZE  = 80;
+    const PIXEL_COLOR = '#1E1EFF';
+
+    function shuffleArr(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function buildPixels(w, h) {
+      const list = [];
+      for (let r = 0; r * PIXEL_SIZE < h; r++)
+        for (let c = 0; c * PIXEL_SIZE < w; c++)
+          list.push([c * PIXEL_SIZE, r * PIXEL_SIZE]);
+      return shuffleArr(list);
+    }
+
+    function pixelOut(duration, onDone) {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:all;';
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = PIXEL_COLOR;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const pixels = buildPixels(canvas.width, canvas.height);
+      const total  = pixels.length;
+      const perFrame = Math.max(1, Math.ceil(total / (duration / 1000 * 60)));
+      let i = 0;
+      function step() {
+        for (let j = 0; j < perFrame && i < total; j++, i++)
+          ctx.clearRect(pixels[i][0], pixels[i][1], PIXEL_SIZE, PIXEL_SIZE);
+        if (i < total) requestAnimationFrame(step);
+        else { canvas.remove(); onDone && onDone(); }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function pixelIn(duration, onDone) {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:all;';
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = PIXEL_COLOR;
+      const pixels = buildPixels(canvas.width, canvas.height);
+      const total  = pixels.length;
+      const perFrame = Math.max(1, Math.ceil(total / (duration / 1000 * 60)));
+      let i = 0;
+      function step() {
+        for (let j = 0; j < perFrame && i < total; j++, i++)
+          ctx.fillRect(pixels[i][0], pixels[i][1], PIXEL_SIZE, PIXEL_SIZE);
+        if (i < total) requestAnimationFrame(step);
+        else setTimeout(onDone, 80);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // OUT on load — reveal the page
+    window.addEventListener('load', () => {
+      pixelOut(2000, () => {
+        document.getElementById('back').style.opacity = '1';
+      });
+    });
+
+    // Back button — seta flag para home jogar o OUT, faz pixel IN e navega
+    document.getElementById('back').addEventListener('click', () => {
+      document.getElementById('back').style.opacity = '0';
+      sessionStorage.setItem('pixelReturn', '1');
+      pixelIn(2000, () => { window.location.href = '/'; });
+    });
+  </script>
+
+</body>
+</html>
